@@ -1,0 +1,43 @@
+name: refresh-dashboard
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site folder (page + last data)
+        run: |
+          mkdir out
+          cp site/index.html site/scheduled.js out/
+          cp poll.py out/
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null 2>&1; then
+            git fetch origin gh-pages --depth=1
+            git show origin/gh-pages:data.js > out/data.js || true
+            git show origin/gh-pages:history.json > out/history.json || true
+            git show origin/gh-pages:scheduled.js > out/scheduled.js || true   # keep a newer Scheduled snapshot if one was pushed
+          else
+            cp site/data.js site/history.json out/
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Poll public YouTube pages once
+        run: python out/poll.py --once
+      - name: Publish (single force-pushed commit, repo stays tiny)
+        run: |
+          rm out/poll.py
+          cd out
+          git init -q -b gh-pages
+          git config user.name "dashboard-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "refresh $(date -u +%FT%TZ)"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages

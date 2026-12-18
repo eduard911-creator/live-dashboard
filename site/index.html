@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Live channel dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#252c36;--txt:#e6edf3;--mut:#8b949e;--up:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:12px 22px;border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0;font-weight:600}
+.tabs{display:flex;gap:6px}.tab{background:none;border:1px solid var(--line);color:var(--mut);padding:6px 16px;border-radius:999px;font:inherit;cursor:pointer}
+.tab.on{background:#21262d;color:var(--txt);border-color:#3d444d}
+.status{display:flex;align-items:center;gap:14px}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:5px 13px;border-radius:999px;font-weight:700;letter-spacing:.06em;font-size:13px;border:1px solid}
+.pill i{width:9px;height:9px;border-radius:50%;background:currentColor;display:inline-block}
+.pill.live{color:var(--up);border-color:#1f6f31;background:#0f2a17}.pill.live i{animation:p 1.4s infinite}
+.pill.off{color:var(--bad);border-color:#7d2a27;background:#2d1110}.pill.wait{color:var(--warn);border-color:#6b4f12;background:#2a2008}
+@keyframes p{50%{opacity:.25}}
+.cd{font-variant-numeric:tabular-nums;color:var(--mut)}.cd b{color:var(--txt)}
+main{padding:18px 22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:0}
+.ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}.dot{width:12px;height:12px;border-radius:4px}
+.ph h2{margin:0;font-size:17px}.ph span{color:var(--mut)}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.k{background:#0f141b;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.k small{color:var(--mut);display:block;font-size:12px}.k b{font-size:22px;font-variant-numeric:tabular-nums}
+svg{width:100%;height:90px;display:block;margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{color:var(--mut);font-weight:500;text-align:left;font-size:12px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid #1d232c;vertical-align:middle}td.n,th.n{text-align:right}
+td.t{max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:5px;border-radius:3px;margin-top:4px;opacity:.85}
+.up{color:var(--up)}.mut{color:var(--mut)}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
+#banner{display:none;background:#3a1514;color:#ffb3ae;padding:8px 22px;font-size:13px;border-bottom:1px solid #7d2a27}
+.next{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:18px;display:flex;gap:30px;flex-wrap:wrap}
+.next b{font-size:20px}.tag{display:inline-block;background:#1b2a3d;color:#79b8ff;border-radius:6px;padding:1px 8px;font-size:12px}
+.cdc{font-variant-numeric:tabular-nums;color:var(--warn);white-space:nowrap}
+#sched{display:none}
+</style></head><body>
+<div id="banner"></div>
+<header>
+  <h1>Channel dashboard <span class="mut" style="font-weight:400">· Animal Beat + EZ Tech</span></h1>
+  <div class="tabs"><button class="tab on" id="t-live">Live</button><button class="tab" id="t-sched">Scheduled</button></div>
+  <div class="status"><span class="cd" id="cd">Next refresh in <b>--:--</b></span><span class="pill wait" id="pill"><i></i><span>CONNECTING</span></span></div>
+</header>
+<main>
+  <div id="live"><div class="panel">Waiting for the first update… start the poller with "Start Live Dashboard.bat".</div></div>
+  <div id="sched"></div>
+</main>
+<script src="scheduled.js"></script>
+<script>
+const f=n=>Number(n||0).toLocaleString('en-US');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let D=null;
+function spark(series,color){
+  if(!series||series.length<2)return '<svg viewBox="0 0 600 90"><text x="8" y="50" fill="#8b949e" font-size="13">Collecting history… the trend line fills in as the minutes pass.</text></svg>';
+  const xs=series.map(s=>s[0]),ys=series.map(s=>s[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const px=t=>8+(t-x0)/(x1-x0||1)*584,py=v=>80-(v-y0)/(y1-y0||1)*68;
+  const d=series.map((s,i)=>(i?'L':'M')+px(s[0]).toFixed(1)+' '+py(s[1]).toFixed(1)).join(' ');
+  return `<svg viewBox="0 0 600 90" preserveAspectRatio="none"><path d="${d} L${px(x1)} 88 L${px(x0)} 88 Z" fill="${color}" opacity=".12"/><path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/></svg>`;
+}
+function renderLive(){
+  if(!D)return;const m=document.getElementById('live');let h='<div class="grid">';
+  D.channels.forEach(c=>{
+    const max=Math.max(1,...c.videos.map(v=>v.views));
+    const rows=c.videos.slice(0,15).map(v=>`<tr><td class="t"><a href="https://www.youtube.com/shorts/${v.id}" target="_blank" title="${esc(v.title)}">${esc(v.title)}</a><div class="bar" style="width:${Math.max(3,v.views/max*100)}%;background:${c.color}"></div></td><td class="n">${f(v.views)}</td><td class="n">${f(v.likes)}</td><td class="n">${f(v.comments)}</td><td class="n ${v.d60?'up':'mut'}">${v.d60?'+'+f(v.d60):'0'}</td><td class="n ${v.d24?'up':'mut'}">${v.d24?'+'+f(v.d24):'0'}</td><td class="mut">${esc(v.pub.slice(5))}</td></tr>`).join('');
+    h+=`<section class="panel"><div class="ph"><div class="dot" style="background:${c.color}"></div><h2>${esc(c.name)}</h2><span>${esc(c.handle)}</span></div>
+    <div class="kpis"><div class="k"><small>Total views</small><b>${f(c.total)}</b></div><div class="k"><small>Likes</small><b>${f(c.likes)}</b><div class="mut" style="font-size:12px">${c.total?(c.likes/c.total*100).toFixed(1):0}% of views</div></div><div class="k"><small>Comments</small><b>${f(c.comments)}</b></div><div class="k"><small>Subscribers</small><b>${f(c.subs)}</b></div><div class="k"><small>Views last hour</small><b class="up">+${f(c.d60)}</b></div><div class="k"><small>Views last 24 h</small><b class="up">+${f(c.d24)}</b></div></div>
+    ${spark(c.series,c.color)}
+    <table><tr><th>Video (click to open)</th><th class="n">Views</th><th class="n">Likes</th><th class="n">Comm.</th><th class="n">1 h</th><th class="n">24 h</th><th>Pub.</th></tr>${rows}</table></section>`;
+  });
+  m.innerHTML=h+'</div>'+(D.baselineMinutes<60?`<p class="mut">Hour / 24 h changes count from ${D.baselineMinutes} min ago; they fill in as history builds up.</p>`:'');
+}
+const TZ='-05:00';
+function ts(it){return Date.parse(it.date+'T'+(it.time||'00:00')+':00'+TZ)}
+function fmtDate(it){const d=new Date(it.date+'T12:00:00');return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'})+(it.time?' · 11:00 AM ET'.replace('11:00',it.time.replace(/^0/,'')):' · time n/a')}
+function countdown(it){
+  let t=ts(it)-Date.now();const late=t<=0;t=Math.abs(t)/1000;
+  const d=Math.floor(t/86400),h=Math.floor(t%86400/3600),mi=Math.floor(t%3600/60),s=Math.floor(t%60);
+  if(late)return it.time?'due now':'due';
+  return it.time?(d?d+'d ':'')+String(h).padStart(2,'0')+':'+String(mi).padStart(2,'0')+':'+String(s).padStart(2,'0'):'in '+(d||'<1')+' d';
+}
+function renderSched(){
+  const S=window.SCHED;if(!S)return;
+  const all=S.channels.flatMap(c=>c.items.map(i=>({...i,ch:c}))).sort((a,b)=>ts(a)-ts(b));
+  const nxt=all.find(i=>i.time&&ts(i)>Date.now())||all[0];
+  let h=`<div class="next"><div><small class="mut">Total scheduled</small><br><b>${all.length}</b> <span class="mut">videos</span></div>${nxt?`<div><small class="mut">Next to go public</small><br><b>${esc(nxt.title)}</b> <span class="tag">${esc(nxt.ch.name)}</span><br><span class="cdc" data-id="${nxt.id}">${countdown(nxt)}</span> <span class="mut">· ${fmtDate(nxt)}</span></div>`:''}</div><div class="grid">`;
+  S.channels.forEach(c=>{
+    const rows=[...c.items].sort((a,b)=>ts(a)-ts(b)).map(i=>`<tr><td>${fmtDate(i)}</td><td class="cdc" data-id="${i.id}">${countdown(i)}</td><td class="t"><a href="https://studio.youtube.com/video/${i.id}/edit" target="_blank" title="${esc(i.title)}">${esc(i.title)}</a></td><td class="mut">${i.dur}</td><td><span class="tag">Scheduled</span></td><td class="n mut">0</td><td class="n mut">0</td><td class="n mut">0</td></tr>`).join('');
+    h+=`<section class="panel"><div class="ph"><div class="dot" style="background:${c.color}"></div><h2>${esc(c.name)}</h2><span>${esc(c.handle)} · ${c.items.length} scheduled</span></div>
+    <table><tr><th>Goes public (ET)</th><th>Countdown</th><th>Video (opens Studio)</th><th>Len</th><th>Status</th><th class="n">Views</th><th class="n">Likes</th><th class="n">Comm.</th></tr>${rows}</table></section>`;
+  });
+  document.getElementById('sched').innerHTML=h+`</div><p class="mut">Synced from YouTube Studio ${esc(new Date(S.synced).toLocaleString())}. ${esc(S.note)} Views, likes and comments stay 0 until a video goes public.</p>`;
+}
+function tickSched(){document.querySelectorAll('.cdc').forEach(e=>{const S=window.SCHED;const it=S.channels.flatMap(c=>c.items).find(x=>x.id===e.dataset.id);if(it)e.textContent=countdown(it)})}
+function status(){
+  const now=Date.now()/1000,pill=document.getElementById('pill'),cd=document.getElementById('cd'),bn=document.getElementById('banner');
+  if(!D){pill.className='pill wait';pill.lastChild.textContent='CONNECTING';cd.innerHTML='Next refresh in <b>--:--</b>';return}
+  const rem=Math.ceil(D.nextAt-now),ok=now<D.nextAt+60;
+  pill.className='pill '+(ok?'live':'off');pill.lastChild.textContent=ok?'LIVE':'OFFLINE';
+  const mm=String(Math.floor(Math.max(rem,0)/60)).padStart(1,'0'),ss=String(Math.max(rem,0)%60).padStart(2,'0');
+  cd.innerHTML=ok?(rem>0?`Next refresh in <b>${mm}:${ss}</b>`:'<b>Refreshing…</b>')+` <span style="margin-left:8px">updated ${new Date(D.updated*1000).toLocaleTimeString()}</span>`:'Updater stopped · last update '+new Date(D.updated*1000).toLocaleTimeString();
+  bn.style.display=ok?'none':'block';bn.textContent='Connection lost: the updater is not running. Double-click "Start Live Dashboard.bat" on the desktop.';
+}
+function load(){const s=document.createElement('script');s.src='data.js?'+Date.now();s.onload=()=>{if(window.DASH&&(!D||window.DASH.updated!==D.updated)){D=window.DASH;renderLive()}s.remove()};s.onerror=()=>s.remove();document.head.appendChild(s);}
+function tab(n){document.getElementById('live').style.display=n==='live'?'block':'none';document.getElementById('sched').style.display=n==='sched'?'block':'none';
+  document.getElementById('t-live').classList.toggle('on',n==='live');document.getElementById('t-sched').classList.toggle('on',n==='sched');location.hash=n;if(n==='sched')renderSched()}
+document.getElementById('t-live').onclick=()=>tab('live');document.getElementById('t-sched').onclick=()=>tab('sched');
+load();setInterval(load,5000);setInterval(()=>{status();if(document.getElementById('sched').style.display==='block')tickSched()},1000);
+tab(location.hash==='#sched'?'sched':'live');status();
+</script></body></html>
