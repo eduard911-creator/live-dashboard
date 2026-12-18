@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Live channel dashboard</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Dashboard">
 <style>
 :root{--bg:#0d1117;--card:#161b22;--line:#252c36;--txt:#e6edf3;--mut:#8b949e;--up:#3fb950;--bad:#f85149;--warn:#d29922}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
@@ -15,7 +16,7 @@ h1{font-size:18px;margin:0;font-weight:600}
 .pill.off{color:var(--bad);border-color:#7d2a27;background:#2d1110}.pill.wait{color:var(--warn);border-color:#6b4f12;background:#2a2008}
 @keyframes p{50%{opacity:.25}}
 .cd{font-variant-numeric:tabular-nums;color:var(--mut)}.cd b{color:var(--txt)}
-main{padding:18px 22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(560px,1fr));gap:18px}
+main{padding:18px 22px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr));gap:18px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:0}
 .ph{display:flex;align-items:center;gap:10px;margin-bottom:14px}.dot{width:12px;height:12px;border-radius:4px}
 .ph h2{margin:0;font-size:17px}.ph span{color:var(--mut)}
@@ -33,6 +34,19 @@ td.t{max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .next{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px;margin-bottom:18px;display:flex;gap:30px;flex-wrap:wrap}
 .next b{font-size:20px}.tag{display:inline-block;background:#1b2a3d;color:#79b8ff;border-radius:6px;padding:1px 8px;font-size:12px}
 .cdc{font-variant-numeric:tabular-nums;color:var(--warn);white-space:nowrap}
+@media(max-width:700px){
+body{font-size:15px}
+header{padding:10px 12px;gap:8px}h1{font-size:16px}h1 span{display:none}
+.tabs{order:3;width:100%}.tab{flex:1;padding:8px 0}
+.status{width:100%;justify-content:space-between;gap:8px}.cd{font-size:12px}
+main{padding:10px}.grid{gap:12px}.panel{padding:12px;border-radius:12px}
+.kpis{gap:8px}.k{padding:8px 10px}.k b{font-size:20px}
+#live table th:nth-child(3),#live table td:nth-child(3),#live table th:nth-child(4),#live table td:nth-child(4),#live table th:nth-child(7),#live table td:nth-child(7){display:none}
+td.t{white-space:normal;max-width:none;line-height:1.25}
+td,th{padding:7px 4px}
+#sched section{overflow-x:auto}#sched table{min-width:560px}
+#banner{padding:8px 12px}.next{gap:14px;padding:12px}
+}
 #sched{display:none}
 </style></head><body>
 <div id="banner"></div>
