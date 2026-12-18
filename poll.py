@@ -55,6 +55,8 @@ def fetch_channel(ch, prev):
             w = get(f"https://www.youtube.com/watch?v={vid}")
             views = int(re.search(r'"viewCount":"(\d+)"', w).group(1))
             title = html.unescape(re.search(r'<meta name="title" content="([^"]*)"', w).group(1))
+            if not title.strip():
+                raise ValueError("empty title (blocked/partial page)")
             pub = (re.search(r'"publishDate":"([^"]+)"', w) or [None, ""])[1]
             lk = re.search(r'"likeCount":"?(\d+)"?', w)
             cm = re.search(r'Comments"\}\]\},"contextualInfo":\{"runs":\[\{"text":"([\d.,]+[KM]?)"', w)
@@ -71,7 +73,7 @@ def fetch_channel(ch, prev):
     if ids and failed >= len(ids):          # all watch pages blocked/empty: use the RSS feed instead
         print("  watch pages unreadable, using RSS feed for", ch["name"])
         vids = fetch_rss(ch, prev)
-    return subs, vids, failed
+    return subs, fix_titles(vids, prev), failed
 
 
 def fetch_rss(ch, prev):
@@ -95,6 +97,21 @@ def fetch_rss(ch, prev):
     for vid, old in prev.items():        # videos older than the feed window keep their last known numbers
         out.setdefault(vid, dict(old))
     return list(out.values())
+
+
+def fix_titles(vids, prev):
+    """Never show a blank title: reuse the last good one, else ask YouTube's oEmbed endpoint."""
+    for v in vids:
+        if v.get("title", "").strip():
+            continue
+        t = prev.get(v["id"], {}).get("title", "").strip()
+        if not t:
+            try:
+                t = json.loads(get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={v['id']}&format=json")).get("title", "")
+            except Exception:
+                t = ""
+        v["title"] = t or "(untitled video)"
+    return vids
 
 
 def load_history():
