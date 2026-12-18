@@ -68,7 +68,33 @@ def fetch_channel(ch, prev):
                 vids.append(dict(prev[vid]))
             print("  skip", vid, e)
         time.sleep(0.4)
+    if ids and failed >= len(ids):          # all watch pages blocked/empty: use the RSS feed instead
+        print("  watch pages unreadable, using RSS feed for", ch["name"])
+        vids = fetch_rss(ch, prev)
     return subs, vids, failed
+
+
+def fetch_rss(ch, prev):
+    """Fallback when watch pages are blocked (e.g. GitHub servers): the public RSS feed has views + likes for the newest ~15 videos."""
+    x = get(f"https://www.youtube.com/feeds/videos.xml?channel_id={ch['id']}")
+    out = {}
+    for e in re.findall(r"<entry>(.*?)</entry>", x, re.S):
+        vid = re.search(r"<yt:videoId>([\w-]{11})</yt:videoId>", e)
+        v = re.search(r'statistics views="(\d+)"', e)
+        if not (vid and v):
+            continue
+        vid = vid.group(1)
+        t = html.unescape(re.search(r"<title>(.*?)</title>", e, re.S).group(1))
+        pub = re.search(r"<published>([^<]+)</published>", e)
+        lk = re.search(r'starRating count="(\d+)"', e)
+        old = prev.get(vid, {})
+        out[vid] = {"id": vid, "title": t, "views": max(int(v.group(1)), old.get("views", 0)),
+                    "pub": pub.group(1)[:10] if pub else old.get("pub", ""),
+                    "likes": max(int(lk.group(1)) if lk else 0, old.get("likes", 0)),
+                    "comments": old.get("comments", 0)}
+    for vid, old in prev.items():        # videos older than the feed window keep their last known numbers
+        out.setdefault(vid, dict(old))
+    return list(out.values())
 
 
 def load_history():
@@ -119,6 +145,8 @@ def cycle(history):
             warn = f"Could not read {ch['name']} this round ({e}); showing the last good numbers."
             print("channel failed", ch["name"], e)
             continue
+        if not subs and prev_data:                   # blocked channel page: keep last known subscriber count
+            subs = next((c["subs"] for c in prev_data["channels"] if c["id"] == ch["id"]), 0)
         if not vids:                                 # never record an empty result as real
             warn = f"No videos read for {ch['name']} this round; showing the last good numbers."
             continue
